@@ -1,25 +1,25 @@
 import express from "express";
 import { validateTask } from "../middleware/validateTask.js";
-import {
-  createTask,
-  editTask,
-  getAllTasks,
-  getTaskById,
-  removeTask,
-  replaceTask,
-} from "../controllers/tasks.controller.js";
+import createTasksController from "../controllers/tasks.controller.js";
+import { createTasksRepository } from "../repositories/tasks.repository.js";
+import createTasksService from "../services/tasks.service.js";
 
-const router = express.Router();
-router.get("/", getAllTasks);
+export default function createTasksRouter(pool) {
+  const repository = createTasksRepository(pool);
+  const service = createTasksService(repository);
+  const controller = createTasksController(service);
 
-router.get("/:id", validateTask("getById"), getTaskById);
+  const router = express.Router();
+  router.get("/", controller.getAllTasks);
 
-router.post("/", validateTask("create"), createTask);
+  router.get("/:id", validateTask("getById"), controller.getTaskById);
 
-router.delete("/:id", validateTask("delete"), removeTask);
+  router.post("/", validateTask("create"), controller.createTask);
+  router.delete("/:id", validateTask("delete"), controller.removeTask);
 
-router.put("/:id", validateTask("put"), replaceTask);
+  router.put("/:id", validateTask("put"), controller.replaceTask);
 
-router.patch("/:id", validateTask("patch"), editTask);
+  router.patch("/:id", validateTask("patch"), controller.editTask);
 
-export default router;
+  return router;
+}

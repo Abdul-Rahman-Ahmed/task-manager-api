@@ -1,103 +1,87 @@
-# Task Manager
+# Task Manager API
 
-A task management application built with Node.js. It started as a command-line application and was extended into a RESTful API using Express.js.
-
-The application supports task creation, retrieval, updating, deletion, searching, and filtering, with data persisted locally in a JSON file.
+A RESTful Task Management API built with Node.js, Express, and PostgreSQL. The project provides CRUD operations for managing tasks, input validation, centralized error handling, and automated testing.
 
 ## Features
 
-### CLI
+- Full CRUD operations for tasks.
+- PostgreSQL database integration using `pg` and Connection Pooling.
+- Layered architecture separating routes, controllers, services, and repositories.
+- Dependency Injection for better modularity and testability.
+- Request validation middleware.
+- Centralized error handling.
+- Unit and integration tests.
+- Separate database configurations for development and testing.
 
-- Add new tasks.
-- Display all tasks.
-- Update task titles.
-- Delete tasks.
-- Mark tasks as completed.
-- Search tasks by title.
-- Filter tasks by completion status.
+## Tech Stack
 
-### REST API
-
-- Retrieve all tasks.
-- Retrieve a task by ID.
-- Create new tasks.
-- Delete tasks.
-- Replace an existing task using PUT.
-- Partially update a task using PATCH.
-- Validate request parameters and bodies.
-- Handle errors using centralized error-handling middleware.
-- Follow a layered architecture separating routes, controllers, middleware, and services.
-
-### Testing
-
-- Unit tests for task operations and services.
-- Controller tests.
-- API integration tests using Supertest.
-- Error-handling and validation test coverage.
-
-## Technologies
-
-- Node.js
-- JavaScript (ES Modules)
-- Express.js
-- REST API
-- Supertest
-- Node.js Test Runner (`node:test`)
-- Node.js File System (`node:fs/promises`)
-- JSON file storage
-- npm
+- **Runtime:** Node.js
+- **Backend Framework:** Express.js 5
+- **Database:** PostgreSQL
+- **Database Driver:** node-postgres (`pg`)
+- **Testing:** Node.js Test Runner and Supertest
+- **Development:** Nodemon
+- **Module System:** ES Modules
 
 ## Project Structure
 
 ```text
-task-manager/
-│
-├── src/
-│   ├── controllers/
-│   │   └── tasks.controller.js
-│   │
-│   ├── middleware/
-│   │   └── validateTask.js
-│   │
-│   ├── routes/
-│   │   └── tasks.routes.js
-│   │
-│   ├── services/
-│   │   └── tasks.service.js
-│   │
-│   ├── app.js
-│   ├── index.js
-│   ├── server.js
-│   ├── storage.js
-│   └── tasks.js
-│
-├── tests/
-│   ├── integration/
-│   │   └── tasks.api.test.js
-│   ├── controllers/
-│   │   └── tasks.controller.test.js
-│   ├── services/
-│   └── tasks.service.test.js
-│
-├── tasks.json
-├── package.json
-├── package-lock.json
-├── .gitignore
-└── README.md
+src/
+├── app.js
+├── server.js
+├── config/
+│   ├── database.js
+│   └── database-testing.js
+├── controllers/
+│   └── tasks.controller.js
+├── middleware/
+│   └── validateTask.js
+├── repositories/
+│   └── tasks.repository.js
+├── routes/
+│   └── tasks.routes.js
+└── services/
+    └── tasks.service.js
+
+tests/
+├── api/
+│   └── tasks.api.test.js
+├── controllers/
+│   └── tasks.controller.test.js
+├── repositories/
+│   └── tasks.repository.test.js
+└── services/
+    └── tasks.service.test.js
 ```
+
+## Architecture
+
+The application follows a layered architecture:
+
+- **Routes:** Define API endpoints and connect them to middleware and controllers.
+- **Middleware:** Validate incoming request data.
+- **Controllers:** Handle HTTP requests and responses.
+- **Services:** Implement business logic and validation rules.
+- **Repositories:** Handle database queries and data access.
+- **Config:** Manage PostgreSQL connection pools.
+
+Dependencies are injected through factory functions, allowing the application to use different database pools in development and testing.
+
+## Prerequisites
+
+Make sure you have the following installed:
+
+- Node.js
+- npm
+- PostgreSQL
 
 ## Installation
 
 Clone the repository:
 
 ```bash
-git clone https://github.com/Abdul-Rahman-Ahmed/task-manager-cli.git
-```
-
-Navigate to the project directory:
-
-```bash
-cd task-manager-cli
+git clone https://github.com/Abdul-Rahman-Ahmed/task-manager-api
+cd task-manager-api
 ```
 
 Install dependencies:
@@ -106,122 +90,187 @@ Install dependencies:
 npm install
 ```
 
-## Usage
+## Environment Configuration
 
-### 1. Command-Line Interface
+Create a `.env` file in the project root:
 
-Run the CLI application:
-
-#### Add a task
-
-```bash
-node src/index.js add "Learn JavaScript"
+```env
+PORT=3000
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=your_database_user
+DB_PASSWORD=your_database_password
+DB_NAME=task_manager
 ```
 
-#### Display all tasks
+For testing, create a separate `.env.test` file:
 
-```bash
-node src/index.js display
+```env
+PORT=3001
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=your_database_user
+DB_PASSWORD=your_database_password
+DB_NAME=task_manager_test
 ```
 
-#### Update a task
+The project includes an `.env.example` file as a template.
 
-```bash
-node src/index.js update 1 "Learn Node.js"
+**Important:** Never commit `.env` or `.env.test` files containing real credentials.
+
+## Database Setup
+
+Create the development and testing databases:
+
+```sql
+CREATE DATABASE task_manager;
+CREATE DATABASE task_manager_test;
 ```
 
-#### Delete a task
+Connect to each database and execute the following SQL:
 
-```bash
-node src/index.js delete 1
+```sql
+CREATE TABLE tasks (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT NOW()
+);
 ```
 
-#### Complete a task
+Both databases should have the same table structure.
 
-```bash
-node src/index.js complete 1
-```
-
-#### Search tasks
-
-```bash
-node src/index.js search JavaScript
-```
-
-#### Filter completed tasks
-
-```bash
-node src/index.js filter completed
-```
-
-#### Filter pending tasks
-
-```bash
-node src/index.js filter pending
-```
-
-### 2. REST API
+## Running the Application
 
 Start the development server:
 
 ```bash
-npm run server
+npm run dev
 ```
 
-The server runs at:
+Or start the application normally:
+
+```bash
+npm start
+```
+
+By default, the API runs at:
 
 ```text
 http://localhost:3000
 ```
 
-The port can be configured using the `PORT` environment variable.
+## Running Tests
 
-### API Endpoints
+Run the complete test suite:
 
-| Method | Endpoint     | Description             |
-| ------ | ------------ | ----------------------- |
-| GET    | `/tasks`     | Retrieve all tasks      |
-| GET    | `/tasks/:id` | Retrieve a task by ID   |
-| POST   | `/tasks`     | Create a new task       |
-| DELETE | `/tasks/:id` | Delete a task           |
-| PUT    | `/tasks/:id` | Replace a task          |
-| PATCH  | `/tasks/:id` | Partially update a task |
-
-### Example Requests
-
-#### Create a task
-
-```http
-POST /tasks
-Content-Type: application/json
+```bash
+npm test
 ```
+
+The test suite covers:
+
+- API integration tests.
+- Controller tests.
+- Service unit tests.
+- Repository integration tests.
+
+The testing environment uses a separate PostgreSQL database to avoid affecting development data.
+
+## API Documentation
+
+Base URL:
+
+```text
+http://localhost:3000
+```
+
+All endpoints use the `/tasks` resource.
+
+### 1. Get All Tasks
+
+**GET** `/tasks`
+
+Returns all tasks ordered by ID in ascending order.
+
+Example response:
+
+```json
+[
+  {
+    "id": 1,
+    "title": "Learn Node.js",
+    "completed": false,
+    "created_at": "2026-12-08T10:00:00.000Z"
+  }
+]
+```
+
+### 2. Get Task by ID
+
+**GET** `/tasks/:id`
+
+Returns a specific task.
+
+Example:
+
+```text
+GET /tasks/1
+```
+
+### 3. Create Task
+
+**POST** `/tasks`
+
+Request body:
 
 ```json
 {
-  "title": "Learn Node.js"
+  "title": "Learn PostgreSQL"
 }
 ```
 
-#### Update a task using PUT
+Success status: `201 Created`
 
-```http
-PUT /tasks/1
-Content-Type: application/json
-```
+Example response:
 
 ```json
 {
-  "title": "Learn Express.js",
-  "completed": false
+  "data": {
+    "id": 2,
+    "title": "Learn PostgreSQL",
+    "completed": false,
+    "created_at": "2026-12-08T10:00:00.000Z"
+  }
 }
 ```
 
-#### Update a task using PATCH
+### 4. Replace Task
 
-```http
-PATCH /tasks/1
-Content-Type: application/json
+**PUT** `/tasks/:id`
+
+Replaces the task's editable fields.
+
+Request body:
+
+```json
+{
+  "title": "Learn Express",
+  "completed": true
+}
 ```
+
+Both `title` and `completed` are required.
+
+Success status: `200 OK`
+
+### 5. Partially Update Task
+
+**PATCH** `/tasks/:id`
+
+Updates one or more task fields.
+
+Request body:
 
 ```json
 {
@@ -229,75 +278,37 @@ Content-Type: application/json
 }
 ```
 
-### HTTP Status Codes
+Or:
 
-The API uses standard HTTP status codes, including:
-
-| Status Code | Description           |
-| ----------- | --------------------- |
-| 200         | OK                    |
-| 201         | Created               |
-| 204         | No Content            |
-| 400         | Bad Request           |
-| 404         | Not Found             |
-| 500         | Internal Server Error |
-
-## Running Tests
-
-Run the test suite:
-
-```bash
-node --experimental-test-module-mocks --test
+```json
+{
+  "title": "Learn Backend Development"
+}
 ```
 
-The test suite uses:
+At least one valid field is required.
 
-- Node.js Test Runner for unit and controller tests.
-- Supertest for API integration tests.
-- Module mocking to isolate storage operations during testing.
+Success status: `200 OK`
 
-## Data Storage
+### 6. Delete Task
 
-Tasks are stored locally in `tasks.json`.
+**DELETE** `/tasks/:id`
 
-Each task contains:
+Deletes a task by its ID.
 
-- `id`: Unique task identifier.
-- `title`: Task description.
-- `completed`: Completion status.
-- `createdAt`: Task creation timestamp.
-- `updatedAt`: Last update timestamp.
+Success status: `204 No Content`
 
-## Project Architecture
+## HTTP Status Codes
 
-The REST API follows a layered architecture:
-
-- **Routes:** Define API endpoints and connect them to controllers.
-- **Middleware:** Validate incoming requests and handle request processing.
-- **Controllers:** Handle HTTP requests and responses.
-- **Services:** Contain the application's business logic.
-- **Storage:** Handle reading and writing task data.
-
-This separation improves maintainability, testability, and code organization.
-
-## Learning Objectives
-
-This project was built to practice:
-
-- JavaScript fundamentals.
-- Node.js and ES Modules.
-- Asynchronous programming.
-- Promises and async/await.
-- File System operations.
-- Express.js and REST API development.
-- HTTP methods and status codes.
-- Middleware and centralized error handling.
-- Layered application architecture.
-- Input validation.
-- Unit and integration testing.
-- Mocking dependencies.
+| Status Code | Description                         |
+| ----------- | ----------------------------------- |
+| 200         | Request completed successfully      |
+| 201         | Resource created successfully       |
+| 204         | Resource deleted successfully       |
+| 400         | Invalid request or validation error |
+| 404         | Resource or route not found         |
+| 500         | Internal server error               |
 
 ## License
 
-This project is licensed under the MIT License.
-See the [LICENSE](LICENSE) file for details.
+This project is available under the MIT License.

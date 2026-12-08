@@ -1,5 +1,6 @@
-import { test, mock, beforeEach } from "node:test";
+import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import createTasksController from "../../src/controllers/tasks.controller.js";
 
 let tasks = [];
 
@@ -61,49 +62,45 @@ beforeEach(() => {
   };
 });
 
-mock.module(new URL("../../src/services/tasks.service.js", import.meta.url), {
-  exports: {
-    getTasksService: async () => {
-      if (shouldErr) throw new Error("DataBase Failed");
-      return tasks;
-    },
-    getTaskByIdService: async (id) => {
-      if (shouldErr) throw new Error("DataBase Failed");
-      receivedId = id;
-      return taskResult;
-    },
-    createTaskService: async (title) => {
-      if (shouldErr) throw new Error("DataBase Failed");
-      receivedTitle = title;
-      return taskResult;
-    },
-    removeTaskService: async (id) => {
-      if (shouldErr) throw new Error("DataBase Failed");
-      receivedId = id;
-    },
-    replaceTaskService: async (id, body) => {
-      if (shouldErr) throw new Error("DataBase Failed");
-      receivedBody = body;
-      receivedId = id;
-      return taskResult;
-    },
-    editTaskService: async (id, body) => {
-      if (shouldErr) throw new Error("DataBase Failed");
-      receivedBody = body;
-      receivedId = id;
-      return taskResult;
-    },
+const service = {
+  getTasksService: async () => {
+    if (shouldErr) throw new Error("DataBase Failed");
+    return tasks;
   },
-});
+  getTaskByIdService: async (id) => {
+    if (shouldErr) throw new Error("DataBase Failed");
+    receivedId = id;
+    if (!taskResult) {
+      const error = new Error("task not found");
+      error.statusCode = 404;
+      throw error;
+    }
+    return taskResult;
+  },
+  createTaskService: async (title) => {
+    if (shouldErr) throw new Error("DataBase Failed");
+    receivedTitle = title;
+    return taskResult;
+  },
+  removeTaskService: async (id) => {
+    if (shouldErr) throw new Error("DataBase Failed");
+    receivedId = id;
+  },
+  replaceTaskService: async (id, body) => {
+    if (shouldErr) throw new Error("DataBase Failed");
+    receivedBody = body;
+    receivedId = id;
+    return taskResult;
+  },
+  editTaskService: async (id, body) => {
+    if (shouldErr) throw new Error("DataBase Failed");
+    receivedBody = body;
+    receivedId = id;
+    return taskResult;
+  },
+};
 
-const {
-  getAllTasks,
-  getTaskById,
-  createTask,
-  removeTask,
-  replaceTask,
-  editTask,
-} = await import("../../src/controllers/tasks.controller.js");
+const controller = createTasksController(service);
 
 // get all tasks tests
 test("get all tasks test", async () => {
@@ -119,7 +116,7 @@ test("get all tasks test", async () => {
       completed: false,
     },
   ];
-  await getAllTasks(null, res, next);
+  await controller.getAllTasks(null, res, next);
   assert.deepStrictEqual(responseData, tasks);
   assert.strictEqual(nextCalled, 0);
   assert.strictEqual(resCalled, 1);
@@ -140,7 +137,7 @@ test("get all tasks test with database error", async () => {
     },
   ];
 
-  await getAllTasks(null, res, next);
+  await controller.getAllTasks(null, res, next);
   assert.strictEqual(nextError.message, "DataBase Failed");
   assert.strictEqual(resCalled, 0);
   assert.strictEqual(nextCalled, 1);
@@ -150,10 +147,11 @@ test("get all tasks test with database error", async () => {
 // get task by id tests
 test("get task by id not found", async () => {
   req.params.id = 10;
-  await getTaskById(req, res, next);
-  assert.strictEqual(resStatus, 404);
-  assert.strictEqual(responseData.message, "task not found");
-  assert.strictEqual(nextCalled, 0);
+  await controller.getTaskById(req, res, next);
+  assert.strictEqual(responseData, null);
+  assert.strictEqual(nextCalled, 1);
+  assert.strictEqual(nextError.statusCode, 404);
+  assert.strictEqual(nextError.message, "task not found");
 });
 
 test("get task by id exist", async () => {
@@ -166,7 +164,7 @@ test("get task by id exist", async () => {
   ];
   req.params.id = "1";
   taskResult = tasks[0];
-  await getTaskById(req, res, next);
+  await controller.getTaskById(req, res, next);
   assert.deepEqual(responseData, tasks[0]);
   assert.strictEqual(nextCalled, 0);
   assert.strictEqual(resCalled, 1);
@@ -188,7 +186,7 @@ test("get task by id with database error", async () => {
     },
   ];
   req.params.id = "1";
-  await getTaskById(req, res, next);
+  await controller.getTaskById(req, res, next);
   assert.strictEqual(nextError.message, "DataBase Failed");
   assert.strictEqual(resCalled, 0);
   assert.strictEqual(nextCalled, 1);
@@ -206,7 +204,7 @@ test("create task by valid title", async () => {
     createdAt: now,
     updatedAt: now,
   };
-  await createTask(req, res, next);
+  await controller.createTask(req, res, next);
   assert.strictEqual(resStatus, 201);
   assert.strictEqual(resCalled, 1);
   assert.strictEqual(receivedTitle, "valid title");
@@ -226,7 +224,7 @@ test("create task by valid title with err from database", async () => {
     createdAt: now,
     updatedAt: now,
   };
-  await createTask(req, res, next);
+  await controller.createTask(req, res, next);
   assert.strictEqual(nextError.message, "DataBase Failed");
   assert.strictEqual(resCalled, 0);
   assert.strictEqual(receivedTitle, null);
@@ -245,7 +243,7 @@ test("delete task with valid id", async () => {
       completed: false,
     },
   ];
-  await removeTask(req, res, next);
+  await controller.removeTask(req, res, next);
   assert.strictEqual(resCalled, 1);
   assert.strictEqual(resStatus, 204);
   assert.strictEqual(nextCalled, 0);
@@ -257,7 +255,7 @@ test("delete task with valid id", async () => {
 test("delete task with valid id with err from database", async () => {
   shouldErr = true;
   req.params.id = "1";
-  await removeTask(req, res, next);
+  await controller.removeTask(req, res, next);
   assert.strictEqual(nextError.message, "DataBase Failed");
   assert.strictEqual(resCalled, 0);
   assert.strictEqual(receivedId, 0);
@@ -279,7 +277,7 @@ test("replace task with valid id and body", async () => {
     completed: true,
   };
 
-  await replaceTask(req, res, next);
+  await controller.replaceTask(req, res, next);
   assert.strictEqual(resCalled, 1);
   assert.strictEqual(resStatus, null);
   assert.strictEqual(nextCalled, 0);
@@ -301,7 +299,7 @@ test("replace task with valid id with err from database", async () => {
     title: "replaced title",
     completed: true,
   };
-  await replaceTask(req, res, next);
+  await controller.replaceTask(req, res, next);
   assert.strictEqual(nextError.message, "DataBase Failed");
   assert.strictEqual(resCalled, 0);
   assert.strictEqual(receivedId, 0);
@@ -322,7 +320,7 @@ test("edit task with valid id and body", async () => {
     title: "replaced title",
   };
 
-  await editTask(req, res, next);
+  await controller.editTask(req, res, next);
   assert.strictEqual(resCalled, 1);
   assert.strictEqual(resStatus, null);
   assert.strictEqual(nextCalled, 0);
@@ -342,7 +340,7 @@ test("edit task with valid id with err from database", async () => {
   taskResult = {
     title: "replaced title",
   };
-  await editTask(req, res, next);
+  await controller.editTask(req, res, next);
   assert.strictEqual(nextError.message, "DataBase Failed");
   assert.strictEqual(resCalled, 0);
   assert.strictEqual(receivedId, 0);
