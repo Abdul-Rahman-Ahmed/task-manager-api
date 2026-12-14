@@ -1,9 +1,8 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
-import createApp from "../../src/app.js";
-import pool from "../../src/config/database-testing.js";
-const app = createApp(pool);
+import app, { pool } from "../helpers/app.js";
+
 after(() => pool.end());
 
 // Get /tasks tests
