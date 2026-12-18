@@ -17,6 +17,7 @@ let taskResult;
 let receivedId;
 let receivedTitle;
 let receivedBody;
+let receivedUserId;
 
 let res = {
   json(data) {
@@ -36,6 +37,7 @@ let res = {
 let req = {
   params: {},
   body: {},
+  user: { id: 10 },
 };
 
 function next(err) {
@@ -55,19 +57,23 @@ beforeEach(() => {
   receivedId = 0;
   receivedTitle = null;
   receivedBody = null;
+  receivedUserId = null;
 
   req = {
     params: {},
     body: {},
+    user: { id: 10 },
   };
 });
 
 const service = {
-  getTasksService: async () => {
+  getTasksService: async (userId) => {
+    receivedUserId = userId;
     if (shouldErr) throw new Error("DataBase Failed");
     return tasks;
   },
-  getTaskByIdService: async (id) => {
+  getTaskByIdService: async (id, userId) => {
+    receivedUserId = userId;
     if (shouldErr) throw new Error("DataBase Failed");
     receivedId = id;
     if (!taskResult) {
@@ -77,22 +83,27 @@ const service = {
     }
     return taskResult;
   },
-  createTaskService: async (title) => {
+  createTaskService: async (title, userId) => {
+    receivedUserId = userId;
     if (shouldErr) throw new Error("DataBase Failed");
     receivedTitle = title;
     return taskResult;
   },
-  removeTaskService: async (id) => {
+  removeTaskService: async (id, userId) => {
+    receivedUserId = userId;
     if (shouldErr) throw new Error("DataBase Failed");
     receivedId = id;
+    return taskResult;
   },
-  replaceTaskService: async (id, body) => {
+  replaceTaskService: async (id, body, userId) => {
+    receivedUserId = userId;
     if (shouldErr) throw new Error("DataBase Failed");
     receivedBody = body;
     receivedId = id;
     return taskResult;
   },
-  editTaskService: async (id, body) => {
+  editTaskService: async (id, body, userId) => {
+    receivedUserId = userId;
     if (shouldErr) throw new Error("DataBase Failed");
     receivedBody = body;
     receivedId = id;
@@ -116,10 +127,11 @@ test("get all tasks test", async () => {
       completed: false,
     },
   ];
-  await controller.getAllTasks(null, res, next);
+  await controller.getAllTasks(req, res, next);
   assert.deepStrictEqual(responseData, tasks);
   assert.strictEqual(nextCalled, 0);
   assert.strictEqual(resCalled, 1);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 test("get all tasks test with database error", async () => {
@@ -137,21 +149,25 @@ test("get all tasks test with database error", async () => {
     },
   ];
 
-  await controller.getAllTasks(null, res, next);
+  await controller.getAllTasks(req, res, next);
   assert.strictEqual(nextError.message, "DataBase Failed");
   assert.strictEqual(resCalled, 0);
   assert.strictEqual(nextCalled, 1);
   assert.strictEqual(responseData, null);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 // get task by id tests
 test("get task by id not found", async () => {
   req.params.id = 10;
+  req.user.id = 8;
   await controller.getTaskById(req, res, next);
   assert.strictEqual(responseData, null);
   assert.strictEqual(nextCalled, 1);
   assert.strictEqual(nextError.statusCode, 404);
   assert.strictEqual(nextError.message, "task not found");
+  assert.strictEqual(receivedUserId, 8);
+  assert.strictEqual(receivedId, 10);
 });
 
 test("get task by id exist", async () => {
@@ -169,6 +185,7 @@ test("get task by id exist", async () => {
   assert.strictEqual(nextCalled, 0);
   assert.strictEqual(resCalled, 1);
   assert.strictEqual(receivedId, 1);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 test("get task by id with database error", async () => {
@@ -192,6 +209,7 @@ test("get task by id with database error", async () => {
   assert.strictEqual(nextCalled, 1);
   assert.strictEqual(responseData, null);
   assert.strictEqual(resStatus, null);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 // create task tests
@@ -212,6 +230,7 @@ test("create task by valid title", async () => {
     data: taskResult,
   });
   assert.strictEqual(nextCalled, 0);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 test("create task by valid title with err from database", async () => {
@@ -231,6 +250,7 @@ test("create task by valid title with err from database", async () => {
   assert.deepStrictEqual(responseData, null);
   assert.strictEqual(resStatus, null);
   assert.strictEqual(nextCalled, 1);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 // delete task tests
@@ -250,6 +270,7 @@ test("delete task with valid id", async () => {
   assert.strictEqual(nextError, null);
   assert.strictEqual(responseData, null);
   assert.strictEqual(receivedId, 1);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 test("delete task with valid id with err from database", async () => {
@@ -262,6 +283,7 @@ test("delete task with valid id with err from database", async () => {
   assert.deepStrictEqual(responseData, null);
   assert.strictEqual(resStatus, null);
   assert.strictEqual(nextCalled, 1);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 // replace Task tests
@@ -285,6 +307,7 @@ test("replace task with valid id and body", async () => {
   assert.deepStrictEqual(responseData, { data: taskResult });
   assert.strictEqual(receivedId, 1);
   assert.strictEqual(receivedBody, req.body);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 test("replace task with valid id with err from database", async () => {
@@ -307,6 +330,7 @@ test("replace task with valid id with err from database", async () => {
   assert.deepStrictEqual(responseData, null);
   assert.strictEqual(resStatus, null);
   assert.strictEqual(nextCalled, 1);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 // edit Task Tests
@@ -328,6 +352,7 @@ test("edit task with valid id and body", async () => {
   assert.deepStrictEqual(responseData, { data: taskResult });
   assert.strictEqual(receivedId, 1);
   assert.strictEqual(receivedBody, req.body);
+  assert.strictEqual(receivedUserId, 10);
 });
 
 test("edit task with valid id with err from database", async () => {
@@ -348,4 +373,5 @@ test("edit task with valid id with err from database", async () => {
   assert.deepStrictEqual(responseData, null);
   assert.strictEqual(resStatus, null);
   assert.strictEqual(nextCalled, 1);
+  assert.strictEqual(receivedUserId, 10);
 });

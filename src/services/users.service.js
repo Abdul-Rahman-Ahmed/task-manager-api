@@ -1,8 +1,11 @@
 import { comparePassword, hashPassword } from "../utils/password.js";
+import { generateAccessToken } from "../utils/token.js";
+
 export default function createUsersService(
   repository,
   passwordHasher = hashPassword,
   passwordCompare = comparePassword,
+  tokenGenerator = generateAccessToken,
 ) {
   async function registerUserService(email, password) {
     const normalizeEmail = email.trim().toLowerCase();
@@ -41,8 +44,11 @@ export default function createUsersService(
       error.statusCode = 401;
       throw error;
     }
+
+    const accessToken = tokenGenerator(existUser);
+
     const { hash_password, ...user } = existUser;
-    return user;
+    return { ...user, accessToken };
   }
   return { registerUserService, loginUserService };
 }

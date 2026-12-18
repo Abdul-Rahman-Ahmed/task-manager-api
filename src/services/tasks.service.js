@@ -1,15 +1,15 @@
 export default function createTasksService(repository) {
-  function getTasksService() {
-    return repository.getAllTasks();
+  function getTasksService(userId) {
+    return repository.getAllTasks(userId);
   }
 
-  async function getTaskByIdService(id) {
+  async function getTaskByIdService(id, userId) {
     if (!Number.isInteger(id) || id <= 0) {
       const error = new Error("Not Valid Id");
       error.statusCode = 400;
       throw error;
     }
-    const result = await repository.getTaskById(id);
+    const result = await repository.getTaskById(id, userId);
     if (!result) {
       const error = new Error("task not found");
       error.statusCode = 404;
@@ -18,24 +18,28 @@ export default function createTasksService(repository) {
     return result;
   }
 
-  async function createTaskService(title) {
-    if (typeof title !== "string" || !title.trim()) {
+  async function createTaskService(title, userId) {
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      Array.from(title.trim()).length > 255
+    ) {
       const error = new Error("Not Valid Title");
       error.statusCode = 400;
       throw error;
     }
-    const result = await repository.createTask(title.trim());
+    const result = await repository.createTask(title.trim(), userId);
     return result;
   }
 
-  async function removeTaskService(id) {
+  async function removeTaskService(id, userId) {
     if (!Number.isInteger(id) || id <= 0) {
       const error = new Error("Not Valid Id");
       error.statusCode = 400;
       throw error;
     }
 
-    const result = await repository.deleteTask(id);
+    const result = await repository.deleteTask(id, userId);
     if (!result) {
       const error = new Error("Task Not Found");
       error.statusCode = 404;
@@ -44,7 +48,7 @@ export default function createTasksService(repository) {
     return result;
   }
 
-  async function replaceTaskService(id, body) {
+  async function replaceTaskService(id, body, userId) {
     if (!Number.isInteger(id) || id <= 0) {
       const error = new Error("Not Valid Id");
       error.statusCode = 400;
@@ -69,8 +73,14 @@ export default function createTasksService(repository) {
       throw error;
     }
 
-    if (typeof title !== "string" || !title.trim()) {
-      const error = new Error("Title must be non empty string");
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      Array.from(title.trim()).length > 255
+    ) {
+      const error = new Error(
+        "Title must be a non-empty string with at most 255 characters",
+      );
       error.statusCode = 400;
       throw error;
     }
@@ -81,7 +91,12 @@ export default function createTasksService(repository) {
       throw error;
     }
 
-    const result = await repository.updateTask(id, title.trim(), completed);
+    const result = await repository.updateTask(
+      id,
+      title.trim(),
+      completed,
+      userId,
+    );
     if (!result) {
       const error = new Error("task not found");
       error.statusCode = 404;
@@ -91,7 +106,7 @@ export default function createTasksService(repository) {
     return result;
   }
 
-  async function editTaskService(id, body) {
+  async function editTaskService(id, body, userId) {
     if (!Number.isInteger(id) || id <= 0) {
       const error = new Error("Not Valid Id");
       error.statusCode = 400;
@@ -118,9 +133,13 @@ export default function createTasksService(repository) {
 
     if (
       Object.hasOwn(body, "title") &&
-      (typeof body.title !== "string" || !body.title.trim())
+      (typeof body.title !== "string" ||
+        !body.title.trim() ||
+        Array.from(body.title.trim()).length > 255)
     ) {
-      const error = new Error("Title must be non empty string");
+      const error = new Error(
+        "Title must be a non-empty string with at most 255 characters",
+      );
       error.statusCode = 400;
       throw error;
     }
@@ -135,7 +154,7 @@ export default function createTasksService(repository) {
     }
 
     let { title, completed } = body;
-    const oldTask = await repository.getTaskById(id);
+    const oldTask = await repository.getTaskById(id, userId);
     if (!oldTask) {
       const error = new Error("task not found");
       error.statusCode = 404;
@@ -149,7 +168,12 @@ export default function createTasksService(repository) {
       completed = oldTask.completed;
     }
 
-    const result = await repository.updateTask(id, title.trim(), completed);
+    const result = await repository.updateTask(
+      id,
+      title.trim(),
+      completed,
+      userId,
+    );
     if (!result) {
       const error = new Error("Task Not Found");
       error.statusCode = 404;

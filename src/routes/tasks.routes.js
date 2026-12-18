@@ -1,8 +1,9 @@
 import express from "express";
 import { validateTask } from "../middleware/validateTask.js";
 import createTasksController from "../controllers/tasks.controller.js";
-import { createTasksRepository } from "../repositories/tasks.repository.js";
+import createTasksRepository from "../repositories/tasks.repository.js";
 import createTasksService from "../services/tasks.service.js";
+import authenticate from "../middleware/authenticate.js";
 
 export default function createTasksRouter(pool) {
   const repository = createTasksRepository(pool);
@@ -10,6 +11,7 @@ export default function createTasksRouter(pool) {
   const controller = createTasksController(service);
 
   const router = express.Router();
+  router.use(authenticate);
   router.get("/", controller.getAllTasks);
 
   router.get("/:id", validateTask("getById"), controller.getTaskById);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import request from "supertest";
 import app, { pool } from "../helpers/app.js";
 import { comparePassword } from "../../src/utils/password.js";
+import jwt from "jsonwebtoken";
 
 after(() => pool.end());
 
@@ -230,7 +231,14 @@ test("Login successfully", async () => {
     assert.strictEqual(user.status, 201);
     assert.strictEqual(user.body.email, normalizeEmail);
     assert.strictEqual(login.status, 200);
-    assert.deepStrictEqual(login.body, user.body);
+    assert.ok(login.body.accessToken);
+    const decoded = jwt.verify(login.body.accessToken, process.env.JWT_SECRET);
+    assert.strictEqual(decoded.sub, user.body.id);
+    assert.ok(decoded.exp);
+    assert.deepStrictEqual(login.body, {
+      ...user.body,
+      accessToken: login.body.accessToken,
+    });
     assert.strictEqual(Object.hasOwn(login.body, "hash_password"), false);
   } finally {
     await pool.query(
