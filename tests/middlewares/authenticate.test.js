@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import authenticate from "../../src/middleware/authenticate.js";
 import jwt from "jsonwebtoken";
 import { generateAccessToken } from "../../src/utils/token.js";
+import "dotenv/config";
 
 let nextCalls = 0;
 let nextErrorCalls = 0;

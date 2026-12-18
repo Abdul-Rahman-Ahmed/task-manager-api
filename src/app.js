@@ -2,12 +2,12 @@ import express from "express";
 import createTasksRouter from "./routes/tasks.routes.js";
 import createUsersRouter from "./routes/users.routes.js";
 
-export default function createApp(pool) {
+export default function createApp(pool, limiters) {
   const app = express();
   app.use(express.json());
 
   app.use("/tasks", createTasksRouter(pool));
-  app.use("/users", createUsersRouter(pool));
+  app.use("/users", createUsersRouter(pool, limiters));
 
   app.use((req, res) => {
     res.status(404).json({
