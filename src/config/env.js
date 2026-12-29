@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import ms from "ms";
 
 export default function validateEnv(variables = process.env) {
   const invalidVariables = [];
@@ -34,6 +35,26 @@ export default function validateEnv(variables = process.env) {
     }
   }
 
+  if (
+    !variables.REFRESH_TOKEN_EXPIRES_IN ||
+    typeof variables.REFRESH_TOKEN_EXPIRES_IN !== "string" ||
+    !variables.REFRESH_TOKEN_EXPIRES_IN.trim()
+  ) {
+    invalidVariables.push("REFRESH_TOKEN_EXPIRES_IN");
+  }
+
+  try {
+    const result = ms(variables.REFRESH_TOKEN_EXPIRES_IN);
+    if (!result || result <= 0 || !Number.isFinite(result)) {
+      if (!invalidVariables.includes("REFRESH_TOKEN_EXPIRES_IN")) {
+        invalidVariables.push("REFRESH_TOKEN_EXPIRES_IN");
+      }
+    }
+  } catch (err) {
+    if (!invalidVariables.includes("REFRESH_TOKEN_EXPIRES_IN")) {
+      invalidVariables.push("REFRESH_TOKEN_EXPIRES_IN");
+    }
+  }
   if (
     !variables.DB_HOST ||
     typeof variables.DB_HOST !== "string" ||

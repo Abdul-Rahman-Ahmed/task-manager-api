@@ -12,6 +12,7 @@ const variables = {
   JWT_SECRET:
     "250c450d250c450d250c450d250c450d250c450d250c450d250c450d250c450d",
   JWT_EXPIRES_IN: "1h",
+  REFRESH_TOKEN_EXPIRES_IN: "7d",
 };
 
 test("wrong JWT_SECRET", () => {
@@ -35,6 +36,34 @@ test("JWT_SECRET is not a string", () => {
       assert.strictEqual(
         err.message,
         "Invalid environment configuration: JWT_SECRET",
+      );
+      assert.strictEqual(err.statusCode, 500);
+      return true;
+    },
+  );
+});
+
+test("wrong empty REFRESH_TOKEN_EXPIRES_IN", () => {
+  assert.throws(
+    () => validateEnv({ ...variables, REFRESH_TOKEN_EXPIRES_IN: "  " }),
+    (err) => {
+      assert.strictEqual(
+        err.message,
+        "Invalid environment configuration: REFRESH_TOKEN_EXPIRES_IN",
+      );
+      assert.strictEqual(err.statusCode, 500);
+      return true;
+    },
+  );
+});
+
+test("wrong REFRESH_TOKEN_EXPIRES_IN", () => {
+  assert.throws(
+    () => validateEnv({ ...variables, REFRESH_TOKEN_EXPIRES_IN: "abc" }),
+    (err) => {
+      assert.strictEqual(
+        err.message,
+        "Invalid environment configuration: REFRESH_TOKEN_EXPIRES_IN",
       );
       assert.strictEqual(err.statusCode, 500);
       return true;
