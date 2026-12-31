@@ -27,7 +27,7 @@ export default function createSessionsRepository(pool) {
     const result = await pool.query(
       `
       UPDATE sessions
-      SET revoked_at = NOW()
+      SET revoked_at = clock_timestamp()
       WHERE id = $1
       AND revoked_at IS NULL
       RETURNING id, user_id, created_at, expires_at, revoked_at;
@@ -41,7 +41,7 @@ export default function createSessionsRepository(pool) {
     const result = await pool.query(
       `
       UPDATE sessions
-      SET revoked_at = NOW()
+      SET revoked_at = clock_timestamp()
       WHERE user_id = $1
       AND revoked_at IS NULL
       RETURNING id, user_id, created_at, expires_at, revoked_at;

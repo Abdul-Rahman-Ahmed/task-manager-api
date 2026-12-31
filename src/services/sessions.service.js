@@ -72,7 +72,13 @@ export default function createSessionsService(repository, expiresIn) {
   }
 
   async function rotateRefreshToken(oldRefreshToken) {
-    await getSessionByRefreshToken(oldRefreshToken);
+    try {
+      await getSessionByRefreshToken(oldRefreshToken);
+    } catch (err) {
+      const error = new Error("Invalid or expired refresh token");
+      error.statusCode = 401;
+      throw error;
+    }
     const newRefreshToken = generateRefreshToken();
     const expiresAt = new Date();
     expiresAt.setTime(expiresAt.getTime() + expiresInMilliseconds);

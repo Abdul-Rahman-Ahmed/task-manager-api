@@ -1,19 +1,37 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import createUsersService from "../../src/services/users.service.js";
+import createSessionsService from "../../src/services/sessions.service.js";
+import dotenv from "dotenv";
+import { hashRefreshToken } from "../../src/utils/refreshToken.js";
 
-let userResult = null;
-let createUserCalls = 0;
-let emailSearch = null;
-let hashCalls = 0;
-let shouldCreateUserErr = false;
-let errCodeDB = null;
-let DatabaseError = null;
-let compareCalls = 0;
-let validPass = true;
-let plainPassword = null;
-let hashPassword = null;
-let generateTokenCalls = 0;
+dotenv.config({ path: ".env.test" });
+
+let userResult;
+let createUserCalls;
+let emailSearch;
+let hashCalls;
+let shouldCreateUserErr;
+let errCodeDB;
+let DatabaseError;
+let compareCalls;
+let validPass;
+let plainPassword;
+let hashPassword;
+let generateTokenCalls;
+let receivedUserId;
+let receivedHashedRefreshToken;
+let receivedRefreshTokenHash;
+let receivedExpiresAt;
+let receivedId;
+let shouldNotExistSession;
+let shouldSessionRevoked;
+let shouldSessionExpired;
+let receivedOldRefreshToken;
+let receivedNewRefreshToken;
+let shouldFailRotation;
+let shouldUnexpectedStatus;
+let shouldError;
 
 beforeEach(() => {
   userResult = null;
@@ -28,6 +46,19 @@ beforeEach(() => {
   plainPassword = null;
   hashPassword = null;
   generateTokenCalls = 0;
+  receivedHashedRefreshToken = null;
+  receivedExpiresAt = null;
+  receivedUserId = null;
+  receivedRefreshTokenHash = null;
+  receivedId = null;
+  shouldNotExistSession = false;
+  shouldSessionRevoked = false;
+  shouldSessionExpired = false;
+  receivedOldRefreshToken = null;
+  receivedNewRefreshToken = null;
+  shouldFailRotation = false;
+  shouldUnexpectedStatus = false;
+  shouldError = false;
 });
 
 const repository = {
@@ -48,6 +79,74 @@ const repository = {
   },
 };
 
+const SessionRepository = {
+  createSession: async (userId, hashedRefreshToken, expires_at) => {
+    if (shouldError) {
+      const error = new Error("error from database");
+      error.statusCode = 500;
+      throw error;
+    }
+    receivedUserId = userId;
+    receivedHashedRefreshToken = hashedRefreshToken;
+    receivedExpiresAt = expires_at;
+    return { user_id: userId, expires_at };
+  },
+
+  getSessionByTokenHash: async (refreshTokenHash) => {
+    if (shouldNotExistSession) {
+      return null;
+    }
+    receivedRefreshTokenHash = refreshTokenHash;
+    if (shouldSessionRevoked)
+      return {
+        refreshTokenHash,
+        revoked_at: new Date(Date.now() - 60_000).toISOString(),
+      };
+
+    if (shouldSessionExpired)
+      return {
+        refreshTokenHash,
+        expires_at: new Date(Date.now() - 60_000).toISOString(),
+      };
+    return {
+      id: 1,
+      user_id: 1,
+      refreshTokenHash,
+      revoked_at: null,
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    };
+  },
+
+  revokeSession: async (id) => {
+    receivedId = id;
+    return { id };
+  },
+
+  revokeAllUserSessions: async (userId) => {
+    receivedUserId = userId;
+    return [{ user_id: userId }];
+  },
+
+  refreshTokenRotation: async (oldRefreshToken, newRefreshToken, expiresAt) => {
+    receivedOldRefreshToken = oldRefreshToken;
+    receivedNewRefreshToken = newRefreshToken;
+    receivedExpiresAt = expiresAt;
+    if (shouldError) {
+      const error = new Error("error from database");
+      error.statusCode = 500;
+      throw error;
+    }
+    if (shouldUnexpectedStatus) {
+      return { status: "unknown" };
+    }
+    if (shouldFailRotation) {
+      return { status: "fail" };
+    }
+    const data = { id: 2, user_id: 1, expires_at: expiresAt, revoked_at: null };
+    return { status: "success", data };
+  },
+};
+
 function fakePasswordHasher() {
   hashCalls++;
   return "hashPasswordddddddddddddddddd";
@@ -65,8 +164,14 @@ function fakeGenerateToken() {
   return "fake-access-token";
 }
 
+const sessionsService = createSessionsService(
+  SessionRepository,
+  process.env.REFRESH_TOKEN_EXPIRES_IN,
+);
+
 const service = createUsersService(
   repository,
+  sessionsService,
   fakePasswordHasher,
   fakePasswordCompare,
   fakeGenerateToken,
@@ -169,6 +274,36 @@ test("Login successfully test", async () => {
   assert.strictEqual(result.id, 1);
   assert.strictEqual(result.accessToken, "fake-access-token");
   assert.strictEqual(Object.hasOwn(result, "hash_password"), false);
+  assert.strictEqual(receivedUserId, 1);
+  assert.strictEqual(receivedHashedRefreshToken.length, 64);
+  assert.ok(result.refreshToken);
+  assert.notStrictEqual(result.refreshToken, receivedHashedRefreshToken);
+  assert.strictEqual(
+    hashRefreshToken(result.refreshToken),
+    receivedHashedRefreshToken,
+  );
+});
+
+test("login with error in create session", async () => {
+  shouldError = true;
+  const email = `  test-${crypto.randomUUID()}@gm.com  `;
+  const password = "StrongPass@#33";
+  const now = new Date().toISOString();
+  userResult = {
+    id: 1,
+    email: email.trim(),
+    hash_password: "existing-hashed-password",
+    created_at: now,
+    updated_at: now,
+  };
+
+  await assert.rejects(service.loginUserService(email, password), (err) => {
+    assert.strictEqual(emailSearch, email.trim().toLowerCase());
+    assert.strictEqual(err.message, "error from database");
+    assert.strictEqual(err.statusCode, 500);
+    assert.strictEqual(generateTokenCalls, 1);
+    return true;
+  });
 });
 
 test("login with user not exist", async () => {

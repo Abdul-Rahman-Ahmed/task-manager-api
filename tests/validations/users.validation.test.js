@@ -3,12 +3,14 @@ import test, { beforeEach } from "node:test";
 
 import authSchema, {
   loginValidation,
+  refreshTokenValidation,
   registerValidation,
 } from "../../src/middleware/users.validate.js";
 
-let nextErrorCalled = 0;
-let nextCalled = 0;
-let errorFromNext = null;
+let nextErrorCalled;
+let nextCalled;
+let errorFromNext;
+
 function req() {
   const request = {
     body: {},
@@ -316,4 +318,58 @@ test("login password with more than 72 bytes as UTF-8", () => {
   assert.strictEqual(nextCalled, 0);
   assert.strictEqual(errorFromNext.statusCode, 400);
   assert.strictEqual(errorFromNext.message, "password is too long");
+});
+
+test("refresh token valid", () => {
+  const request = req();
+  request.body = {
+    refreshToken: " refresh token ",
+  };
+  authSchema(refreshTokenValidation)(request, {}, next);
+  assert.strictEqual(nextErrorCalled, 0);
+  assert.strictEqual(nextCalled, 1);
+  assert.strictEqual(request.body.refreshToken, "refresh token");
+});
+
+test("refresh token with invalid refresh token", () => {
+  const request = req();
+  request.body = {
+    refreshToken: " ",
+  };
+  authSchema(refreshTokenValidation)(request, {}, next);
+  assert.strictEqual(nextErrorCalled, 1);
+  assert.strictEqual(nextCalled, 0);
+  assert.strictEqual(errorFromNext.statusCode, 400);
+});
+
+test("refresh token without refresh token", () => {
+  const request = req();
+  request.body = {};
+  authSchema(refreshTokenValidation)(request, {}, next);
+  assert.strictEqual(nextErrorCalled, 1);
+  assert.strictEqual(nextCalled, 0);
+  assert.strictEqual(errorFromNext.statusCode, 400);
+});
+
+test("refresh token with wrong type refresh token", () => {
+  const request = req();
+  request.body = {
+    refreshToken: 1,
+  };
+  authSchema(refreshTokenValidation)(request, {}, next);
+  assert.strictEqual(nextErrorCalled, 1);
+  assert.strictEqual(nextCalled, 0);
+  assert.strictEqual(errorFromNext.statusCode, 400);
+});
+
+test("refresh token with invalid property in body", () => {
+  const request = req();
+  request.body = {
+    refreshToken: 1,
+    wrong: "yes",
+  };
+  authSchema(refreshTokenValidation)(request, {}, next);
+  assert.strictEqual(nextErrorCalled, 1);
+  assert.strictEqual(nextCalled, 0);
+  assert.strictEqual(errorFromNext.statusCode, 400);
 });

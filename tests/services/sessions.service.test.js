@@ -256,7 +256,7 @@ test("rotate refresh token by token not exist", async () => {
   shouldNotExistSession = true;
   await assert.rejects(service.rotateRefreshToken("old"), (err) => {
     assert.strictEqual(err.statusCode, 401);
-    assert.strictEqual(err.message, "session not found");
+    assert.strictEqual(err.message, "Invalid or expired refresh token");
     assert.strictEqual(receivedNewRefreshToken, null);
     assert.strictEqual(receivedOldRefreshToken, null);
     assert.strictEqual(receivedExpiresAt, null);
@@ -268,7 +268,7 @@ test("rotate refresh token by revoked token", async () => {
   shouldSessionRevoked = true;
   await assert.rejects(service.rotateRefreshToken("old"), (err) => {
     assert.strictEqual(err.statusCode, 401);
-    assert.strictEqual(err.message, "session is revoked");
+    assert.strictEqual(err.message, "Invalid or expired refresh token");
     assert.strictEqual(receivedNewRefreshToken, null);
     assert.strictEqual(receivedOldRefreshToken, null);
     assert.strictEqual(receivedExpiresAt, null);
@@ -280,7 +280,7 @@ test("rotate refresh token by expired token", async () => {
   shouldSessionExpired = true;
   await assert.rejects(service.rotateRefreshToken("old"), (err) => {
     assert.strictEqual(err.statusCode, 401);
-    assert.strictEqual(err.message, "session is expired");
+    assert.strictEqual(err.message, "Invalid or expired refresh token");
     assert.strictEqual(receivedNewRefreshToken, null);
     assert.strictEqual(receivedOldRefreshToken, null);
     assert.strictEqual(receivedExpiresAt, null);
@@ -300,7 +300,7 @@ test("rotate refresh token with unexpected repository status", async () => {
 test("rotate refresh token by wrong type token", async () => {
   await assert.rejects(service.rotateRefreshToken(null), (err) => {
     assert.strictEqual(err.statusCode, 401);
-    assert.strictEqual(err.message, "wrong refreshToken");
+    assert.strictEqual(err.message, "Invalid or expired refresh token");
     return true;
   });
 });
@@ -308,7 +308,7 @@ test("rotate refresh token by wrong type token", async () => {
 test("rotate refresh token by empty", async () => {
   await assert.rejects(service.rotateRefreshToken(), (err) => {
     assert.strictEqual(err.statusCode, 401);
-    assert.strictEqual(err.message, "wrong refreshToken");
+    assert.strictEqual(err.message, "Invalid or expired refresh token");
     return true;
   });
 });
@@ -316,7 +316,7 @@ test("rotate refresh token by empty", async () => {
 test("rotate refresh token by spaces", async () => {
   await assert.rejects(service.rotateRefreshToken("     "), (err) => {
     assert.strictEqual(err.statusCode, 401);
-    assert.strictEqual(err.message, "wrong refreshToken");
+    assert.strictEqual(err.message, "Invalid or expired refresh token");
     return true;
   });
 });
@@ -324,7 +324,7 @@ test("rotate refresh token by spaces", async () => {
 test("rotate refresh token by number", async () => {
   await assert.rejects(service.rotateRefreshToken(1), (err) => {
     assert.strictEqual(err.statusCode, 401);
-    assert.strictEqual(err.message, "wrong refreshToken");
+    assert.strictEqual(err.message, "Invalid or expired refresh token");
     return true;
   });
 });

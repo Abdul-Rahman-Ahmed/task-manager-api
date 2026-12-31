@@ -3,6 +3,7 @@ import { generateAccessToken } from "../utils/token.js";
 
 export default function createUsersService(
   repository,
+  sessionsService,
   passwordHasher = hashPassword,
   passwordCompare = comparePassword,
   tokenGenerator = generateAccessToken,
@@ -48,7 +49,45 @@ export default function createUsersService(
     const accessToken = tokenGenerator(existUser);
 
     const { hash_password, ...user } = existUser;
-    return { ...user, accessToken };
+    const newSession = await sessionsService.createSession(existUser.id);
+    return { ...user, accessToken, refreshToken: newSession.refreshToken };
   }
-  return { registerUserService, loginUserService };
+
+  async function refreshUserTokenService(refreshToken) {
+    const result = await sessionsService.rotateRefreshToken(refreshToken);
+    const accessToken = tokenGenerator({ id: result.user_id });
+    return { accessToken, refreshToken: result.refreshToken };
+  }
+
+  async function logoutService(refreshToken) {
+    let session;
+    try {
+      session = await sessionsService.getSessionByRefreshToken(refreshToken);
+    } catch (err) {
+      if (err.statusCode === 401) {
+        const error = new Error("Invalid or expired refresh token");
+        error.statusCode = 401;
+        throw error;
+      }
+      throw err;
+    }
+    const result = await sessionsService.revokeSession(session.id);
+    if (!result) {
+      const error = new Error("Invalid or expired refresh token");
+      error.statusCode = 401;
+      throw error;
+    }
+  }
+
+  async function logoutAllSessionsService(userId) {
+    await sessionsService.revokeAllUserSessions(userId);
+  }
+
+  return {
+    registerUserService,
+    loginUserService,
+    refreshUserTokenService,
+    logoutService,
+    logoutAllSessionsService,
+  };
 }

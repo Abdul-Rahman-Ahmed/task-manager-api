@@ -19,8 +19,39 @@ export default function createUsersController(service) {
     }
   }
 
+  async function refreshToken(req, res, next) {
+    try {
+      const result = await service.refreshUserTokenService(
+        req.body.refreshToken,
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async function logout(req, res, next) {
+    try {
+      await service.logoutService(req.body.refreshToken);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async function logoutAllSessions(req, res, next) {
+    try {
+      await service.logoutAllSessionsService(req.user.id);
+      res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  }
   return {
     registerUser,
     loginUser,
+    refreshToken,
+    logout,
+    logoutAllSessions,
   };
 }

@@ -21,10 +21,10 @@ before(async () => {
   const testPasswordHash = "hashhashhashhashhashhash";
   const newUser = await pool.query(
     `
-    INSERT INTO users (email, hash_password)
-    VALUES ($1, $2)
-    RETURNING id;
-    `,
+      INSERT INTO users (email, hash_password)
+      VALUES ($1, $2)
+      RETURNING id;
+      `,
     [email, testPasswordHash],
   );
   user = newUser.rows[0];
@@ -34,9 +34,9 @@ after(async () => {
   if (user?.id) {
     await pool.query(
       `
-    DELETE FROM users
-    WHERE id = $1;
-    `,
+      DELETE FROM users
+      WHERE id = $1;
+      `,
       [user.id],
     );
   }
@@ -67,10 +67,10 @@ test("create session successfully", async () => {
 
     const hash = await pool.query(
       `
-      select refresh_token_hash 
-      FROM sessions 
-      WHERE id = $1;
-      `,
+        select refresh_token_hash 
+        FROM sessions 
+        WHERE id = $1;
+        `,
       [result.id],
     );
 
@@ -79,9 +79,9 @@ test("create session successfully", async () => {
     result &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [result.id],
       ));
   }
@@ -112,9 +112,9 @@ test("get session by token successfully", async () => {
     createdSession &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [createdSession.id],
       ));
   }
@@ -146,9 +146,9 @@ test("revoke Session successfully", async () => {
     createdSession &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [createdSession.id],
       ));
   }
@@ -172,9 +172,9 @@ test("revoke Session already revoked", async () => {
     createdSession &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [createdSession.id],
       ));
   }
@@ -207,10 +207,11 @@ test("revoke all Session successfully", async () => {
       hashRefresh3,
       expiresDay.toISOString(),
     );
-    await revokeSession(createdSession3.id);
+    const revokedSession = await revokeSession(createdSession3.id);
     const result = await revokeAllUserSessions(user.id);
     const getResult1 = await getSessionByTokenHash(hashRefresh1);
     const getResult2 = await getSessionByTokenHash(hashRefresh2);
+    const getResult3 = await getSessionByTokenHash(hashRefresh3);
     const resultById = new Map(result.map((session) => [session.id, session]));
     assert.deepStrictEqual(
       resultById.get(createdSession1.id).revoked_at,
@@ -220,6 +221,7 @@ test("revoke all Session successfully", async () => {
       resultById.get(createdSession2.id).revoked_at,
       getResult2.revoked_at,
     );
+    assert.deepStrictEqual(getResult3.revoked_at, revokedSession.revoked_at);
     assert.strictEqual(result.length, 2);
     result.forEach((el) => {
       assert.ok([getResult1.id, getResult2.id].includes(el.id));
@@ -229,26 +231,166 @@ test("revoke all Session successfully", async () => {
     createdSession1 &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [createdSession1.id],
       ));
     createdSession2 &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [createdSession2.id],
       ));
     createdSession3 &&
       (await pool.query(
         `
-      DELETE FROM sessions
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
+        [createdSession3.id],
+      ));
+  }
+});
+
+test("revoke all Session for user from 2", async () => {
+  const email = `test-${crypto.randomUUID()}@gm.com`;
+  const testPasswordHash = "hashhashhashhashhashhash";
+  let secondUser;
+
+  const hashRefresh1 = hashRefreshToken(generateRefreshToken());
+  const hashRefresh2 = hashRefreshToken(generateRefreshToken());
+  const hashRefresh3 = hashRefreshToken(generateRefreshToken());
+  const expiresDay = new Date();
+  expiresDay.setDate(expiresDay.getDate() + 2);
+
+  let createdSession1;
+  let createdSession2;
+  let createdSessionforSecondUser;
+  try {
+    const newUser = await pool.query(
+      `
+        INSERT INTO users (email, hash_password)
+        VALUES ($1, $2)
+        RETURNING id;
+        `,
+      [email, testPasswordHash],
+    );
+    secondUser = newUser.rows[0];
+
+    createdSession1 = await createSession(
+      user.id,
+      hashRefresh1,
+      expiresDay.toISOString(),
+    );
+    createdSession2 = await createSession(
+      user.id,
+      hashRefresh2,
+      expiresDay.toISOString(),
+    );
+    createdSessionforSecondUser = await createSession(
+      secondUser.id,
+      hashRefresh3,
+      expiresDay.toISOString(),
+    );
+
+    const result = await revokeAllUserSessions(user.id);
+    const getResult1 = await getSessionByTokenHash(hashRefresh1);
+    const getResult2 = await getSessionByTokenHash(hashRefresh2);
+    const getResult3 = await getSessionByTokenHash(hashRefresh3);
+    const resultById = new Map(result.map((session) => [session.id, session]));
+    assert.deepStrictEqual(
+      resultById.get(createdSession1.id).revoked_at,
+      getResult1.revoked_at,
+    );
+    assert.deepStrictEqual(
+      resultById.get(createdSession2.id).revoked_at,
+      getResult2.revoked_at,
+    );
+    assert.strictEqual(getResult3.revoked_at, null);
+    assert.strictEqual(result.length, 2);
+    result.forEach((el) => {
+      assert.ok([getResult1.id, getResult2.id].includes(el.id));
+      assert.notStrictEqual(el.revoked_at, null);
+    });
+  } finally {
+    createdSession1 &&
+      (await pool.query(
+        `
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
+        [createdSession1.id],
+      ));
+    createdSessionforSecondUser &&
+      (await pool.query(
+        `
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
+        [createdSessionforSecondUser.id],
+      ));
+    createdSession2 &&
+      (await pool.query(
+        `
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
+        [createdSession2.id],
+      ));
+    secondUser?.id &&
+      (await pool.query(
+        `
+      DELETE FROM users
       WHERE id = $1;
       `,
-        [createdSession3.id],
+        [secondUser.id],
+      ));
+  }
+});
+
+test("revoke all Session twice", async () => {
+  const hashRefresh = hashRefreshToken(generateRefreshToken());
+  const expiresDay = new Date();
+  expiresDay.setDate(expiresDay.getDate() + 2);
+
+  let createdSession;
+  try {
+    createdSession = await createSession(
+      user.id,
+      hashRefresh,
+      expiresDay.toISOString(),
+    );
+
+    const firstGetSession = await getSessionByTokenHash(hashRefresh);
+    assert.deepStrictEqual(createdSession, firstGetSession);
+
+    const firstRevokedAllSessionsResult = await revokeAllUserSessions(user.id);
+    assert.strictEqual(firstRevokedAllSessionsResult.length, 1);
+    assert.strictEqual(firstRevokedAllSessionsResult[0].id, firstGetSession.id);
+    assert.notStrictEqual(firstRevokedAllSessionsResult[0].revoked_at, null);
+    assert.deepStrictEqual(firstRevokedAllSessionsResult, [
+      {
+        ...firstGetSession,
+        revoked_at: firstRevokedAllSessionsResult[0].revoked_at,
+      },
+    ]);
+
+    const secondRevokedAllSessionsResult = await revokeAllUserSessions(user.id);
+    assert.strictEqual(secondRevokedAllSessionsResult.length, 0);
+
+    const secondGetSssion = await getSessionByTokenHash(hashRefresh);
+    assert.deepStrictEqual(secondGetSssion, firstRevokedAllSessionsResult[0]);
+  } finally {
+    createdSession &&
+      (await pool.query(
+        `
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
+        [createdSession.id],
       ));
   }
 });
@@ -284,10 +426,10 @@ test("refresh token rotation successfully", async () => {
     );
     const newSession = await pool.query(
       `
-      select refresh_token_hash
-      FROM sessions
-      WHERE id = $1;
-      `,
+        select refresh_token_hash
+        FROM sessions
+        WHERE id = $1;
+        `,
       [result.data.id],
     );
     assert.strictEqual(
@@ -303,17 +445,17 @@ test("refresh token rotation successfully", async () => {
     session &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [session.id],
       ));
     result?.data?.id &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [result.data.id],
       ));
   }
@@ -331,10 +473,10 @@ test("Refresh token rotation with expired session", async () => {
   try {
     session = await pool.query(
       `
-      INSERT INTO sessions (user_id, refresh_token_hash, created_at, expires_at)
-      VALUES ($1, $2, $3, $4)
-      RETURNING id, user_id, created_at, expires_at, revoked_at;
-      `,
+        INSERT INTO sessions (user_id, refresh_token_hash, created_at, expires_at)
+        VALUES ($1, $2, $3, $4)
+        RETURNING id, user_id, created_at, expires_at, revoked_at;
+        `,
       [
         user.id,
         hashRefreshToken(refreshToken),
@@ -361,10 +503,10 @@ test("Refresh token rotation with expired session", async () => {
     assert.deepStrictEqual(oldSession, session.rows[0]);
     const sessions = await pool.query(
       `
-      SELECT id, user_id, created_at, expires_at, revoked_at
-      FROM sessions WHERE user_id = $1
-      AND refresh_token_hash = $2;
-      `,
+        SELECT id, user_id, created_at, expires_at, revoked_at
+        FROM sessions WHERE user_id = $1
+        AND refresh_token_hash = $2;
+        `,
       [session.rows[0].user_id, hashRefreshToken(refreshToken)],
     );
     assert.strictEqual(sessions.rowCount, 1);
@@ -376,18 +518,18 @@ test("Refresh token rotation with expired session", async () => {
     session?.rows[0]?.id &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [session.rows[0].id],
       ));
 
     newRefreshTokenHash &&
       (await pool.query(
         `
-    DELETE FROM sessions
-    WHERE refresh_token_hash = $1;
-    `,
+      DELETE FROM sessions
+      WHERE refresh_token_hash = $1;
+      `,
         [newRefreshTokenHash],
       ));
   }
@@ -426,10 +568,10 @@ test("Refresh token rotation with revoked session", async () => {
     assert.deepStrictEqual(oldSession, revokedSession);
     const sessions = await pool.query(
       `
-      SELECT id, user_id, created_at, expires_at, revoked_at
-      FROM sessions WHERE user_id = $1
-      AND refresh_token_hash = $2;
-      `,
+        SELECT id, user_id, created_at, expires_at, revoked_at
+        FROM sessions WHERE user_id = $1
+        AND refresh_token_hash = $2;
+        `,
       [revokedSession.user_id, hashRefreshToken(refreshToken)],
     );
     assert.strictEqual(sessions.rowCount, 1);
@@ -441,18 +583,18 @@ test("Refresh token rotation with revoked session", async () => {
     session &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [session.id],
       ));
 
     newRefreshTokenHash &&
       (await pool.query(
         `
-    DELETE FROM sessions
-    WHERE refresh_token_hash = $1;
-    `,
+      DELETE FROM sessions
+      WHERE refresh_token_hash = $1;
+      `,
         [newRefreshTokenHash],
       ));
   }
@@ -492,10 +634,10 @@ test("Refresh token rotation with error in create new session", async () => {
     assert.deepStrictEqual(oldSession, session);
     const sessions = await pool.query(
       `
-      SELECT id, user_id, created_at, expires_at, revoked_at
-      FROM sessions WHERE user_id = $1
-      AND refresh_token_hash = $2;
-      `,
+        SELECT id, user_id, created_at, expires_at, revoked_at
+        FROM sessions WHERE user_id = $1
+        AND refresh_token_hash = $2;
+        `,
       [session.user_id, hashRefreshToken(refreshToken)],
     );
     assert.strictEqual(sessions.rowCount, 1);
@@ -504,9 +646,9 @@ test("Refresh token rotation with error in create new session", async () => {
     session &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [session.id],
       ));
   }
@@ -533,9 +675,9 @@ test("Refresh token rotation with non-existing session", async () => {
     newRefreshTokenHash &&
       (await pool.query(
         `
-    DELETE FROM sessions
-    WHERE refresh_token_hash = $1;
-    `,
+      DELETE FROM sessions
+      WHERE refresh_token_hash = $1;
+      `,
         [newRefreshTokenHash],
       ));
   }
@@ -586,10 +728,10 @@ test("Concurrent Refresh Token Rotation", async () => {
 
     const sessions = await pool.query(
       `
-      SELECT id, user_id, created_at, expires_at, revoked_at
-      FROM sessions WHERE user_id = $1
-      AND refresh_token_hash = $2;
-      `,
+        SELECT id, user_id, created_at, expires_at, revoked_at
+        FROM sessions WHERE user_id = $1
+        AND refresh_token_hash = $2;
+        `,
       [resultsObject.get("success").user_id, hashRefreshToken(refreshToken)],
     );
     assert.strictEqual(sessions.rowCount, 1);
@@ -618,27 +760,27 @@ test("Concurrent Refresh Token Rotation", async () => {
     session &&
       (await pool.query(
         `
-      DELETE FROM sessions
-      WHERE id = $1;
-      `,
+        DELETE FROM sessions
+        WHERE id = $1;
+        `,
         [session.id],
       ));
 
     newRefreshTokenHash1 &&
       (await pool.query(
         `
-    DELETE FROM sessions
-    WHERE refresh_token_hash = $1;
-    `,
+      DELETE FROM sessions
+      WHERE refresh_token_hash = $1;
+      `,
         [newRefreshTokenHash1],
       ));
 
     newRefreshTokenHash2 &&
       (await pool.query(
         `
-    DELETE FROM sessions
-    WHERE refresh_token_hash = $1;
-    `,
+      DELETE FROM sessions
+      WHERE refresh_token_hash = $1;
+      `,
         [newRefreshTokenHash2],
       ));
   }

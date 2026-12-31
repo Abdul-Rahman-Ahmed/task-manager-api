@@ -42,6 +42,15 @@ export const loginValidation = z
     },
   );
 
+export const refreshTokenValidation = z
+  .object({
+    refreshToken: z
+      .string()
+      .trim()
+      .min(1, { message: "Refresh token is required" }),
+  })
+  .strict();
+
 export default function authSchema(validationSchema) {
   return (req, res, next) => {
     const result = validationSchema.safeParse(req.body);
